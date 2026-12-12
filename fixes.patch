@@ -1,0 +1,180 @@
+diff --git a/scripts_orig/FallDamage.cs b/src/--main/Assets/Scripts/FallDamage.cs
+index fd0ed77..ce5a811 100644
+--- a/scripts_orig/FallDamage.cs
++++ b/src/--main/Assets/Scripts/FallDamage.cs
+@@ -21,6 +21,7 @@ public class FallDamage : MonoBehaviour
+     public float minFallSpeed = 10f;  
+     public float damageMultiplier = 5f; 
+     public bool true1 = true; 
++    private float lastShownHp = -1f;
+ 
+     public TextMeshProUGUI healthText; 
+     private IEnumerator WaitAndContinue()
+@@ -38,26 +39,21 @@ public class FallDamage : MonoBehaviour
+ 
+     void Update()
+     {   
+-        if (hp <= 100 && hp > 70)
++        if (healthText != null && !Mathf.Approximately(hp, lastShownHp))
+         {
+-         healthText.color = Color.green;
+-        }
+-        if (hp <= 70 && hp > 40)
+-        {
+-         healthText.color = Color.yellow;
+-        }
+-        if (hp <= 40 && hp > 0)
+-        {
+-         healthText.color = Color.red;
++            lastShownHp = hp;
++            if (hp > 70) healthText.color = Color.green;
++            else if (hp > 40) healthText.color = Color.yellow;
++            else healthText.color = Color.red;
++            healthText.text = "HP: " + Mathf.RoundToInt(hp).ToString();
+         }
+-        healthText.text = "HP: " + Mathf.RoundToInt(hp).ToString();
+ 
+         if (true1 == true)
+         {
+-            if (hp == 0f)
++            if (hp <= 0f)
+             {
+                 playerAnimator.SetBool(playerAnimationBool2, false);
+-                playerAnimator.SetBool(playerAnimationBool2, false);
++                playerAnimator.SetBool(playerAnimationBool3, false);
+                 playerAnimator.SetBool(playerAnimationBool4, false);
+                 playerAnimator.SetBool(playerAnimationBool, true);
+                 playerMovementScript.enabled = false;
+diff --git a/scripts_orig/FpsCounter.cs b/src/--main/Assets/Scripts/FpsCounter.cs
+index 9164b59..f66a571 100644
+--- a/scripts_orig/FpsCounter.cs
++++ b/src/--main/Assets/Scripts/FpsCounter.cs
+@@ -39,7 +39,7 @@ public class FpsCounter : MonoBehaviour
+ 
+     private void UpdateBuffer() 
+     {
+-        _fpsBuffer[_fpsBufferIndex++] = (int)(1f / Time.unscaledDeltaTime);
++        _fpsBuffer[_fpsBufferIndex++] = Time.unscaledDeltaTime > 0f ? (int)(1f / Time.unscaledDeltaTime) : 0;
+         if (_fpsBufferIndex >= _frameRange) _fpsBufferIndex = 0;
+     }
+ 
+diff --git a/scripts_orig/PlayerController.cs b/src/--main/Assets/Scripts/PlayerController.cs
+index 34df9e8..65560da 100644
+--- a/scripts_orig/PlayerController.cs
++++ b/src/--main/Assets/Scripts/PlayerController.cs
+@@ -51,15 +51,17 @@ public class PlayerController : MonoBehaviour
+     private void Start()
+     {
+         controller = GetComponent<CharacterController>();
+-        
++
++        if (audioSource != null && breathingSound != null)
++        {
+             audioSource.clip = breathingSound;
+             audioSource.loop = true;
+-            audioSource.volume = 0f; 
+-            audioSource.Play();      
+-        
++            audioSource.volume = 0f;
++            audioSource.Play();
++        }
+ 
+         currentStamina = maxStamina;
+-        defaultPosX = playerCamera.localPosition.x;
++        if (playerCamera != null) defaultPosX = playerCamera.localPosition.x;
+ 
+         Cursor.lockState = CursorLockMode.Locked;
+         Cursor.visible = false;
+diff --git a/scripts_orig/SaveLoad.cs b/src/--main/Assets/Scripts/SaveLoad.cs
+index cc356ef..7ed8c2f 100644
+--- a/scripts_orig/SaveLoad.cs
++++ b/src/--main/Assets/Scripts/SaveLoad.cs
+@@ -80,18 +80,24 @@ public class SaveLoad : MonoBehaviour
+  myCanvas6.enabled = false;
+  }
+  
++ private static void SetDefaultInt(string key, int value)
++ {
++ if (!PlayerPrefs.HasKey(key)) PlayerPrefs.SetInt(key, value);
++ }
++
+  void Start()
+  {
+- PlayerPrefs.SetInt("t11", 1);
+- PlayerPrefs.SetInt("t21", 1);
+- PlayerPrefs.SetInt("m11", 1);
+- PlayerPrefs.SetInt("m21", 1);
+- PlayerPrefs.SetInt("go11", 0);
+- PlayerPrefs.SetInt("go21", 0);
+- PlayerPrefs.SetInt("ko11", 0);
+- PlayerPrefs.SetInt("ko21", 0);
+- PlayerPrefs.SetInt("fo11", 0);
+- PlayerPrefs.SetInt("fo21", 0);
++ // Defaults only if no save exists (previously every launch wiped saved items/quest state)
++ SetDefaultInt("t11", 1);
++ SetDefaultInt("t21", 1);
++ SetDefaultInt("m11", 1);
++ SetDefaultInt("m21", 1);
++ SetDefaultInt("go11", 0);
++ SetDefaultInt("go21", 0);
++ SetDefaultInt("ko11", 0);
++ SetDefaultInt("ko21", 0);
++ SetDefaultInt("fo11", 0);
++ SetDefaultInt("fo21", 0);
+  myCanvas6.enabled = false;
+  myCanvas.enabled = false;
+  myCanvas2.enabled = false;
+@@ -134,7 +140,7 @@ public class SaveLoad : MonoBehaviour
+  intfonaric11 = PlayerPrefs.GetInt("fo11");
+  TabScript.potron = PlayerPrefs.GetInt("p11");
+  PlayerPrefs.Save();
+- stamin21 = PlayerPrefs.GetInt("stamin21");
++ stamin21 = PlayerPrefs.GetFloat("stamin21");
+  }
+  
+  if (PlayerPrefs.HasKey("slot2_exists"))
+@@ -156,12 +162,12 @@ public class SaveLoad : MonoBehaviour
+  but622 = PlayerPrefs.GetInt("s61");
+  but722 = PlayerPrefs.GetInt("s71");
+  but822 = PlayerPrefs.GetInt("s81");
+- tragetint21 = PlayerPrefs.GetInt("t11");
++ tragetint21 = PlayerPrefs.GetInt("t21");
+  tragetobject11.SetActive(tragetint21 == 1);
+  tragetobject111.SetActive(tragetint21 == 1);
+  intmisen21 = PlayerPrefs.GetInt("m21");
+  misen11.SetActive(intmisen21 == 1);
+- stamin22 = PlayerPrefs.GetInt("stamin22");
++ stamin22 = PlayerPrefs.GetFloat("stamin22");
+  intkey21 = PlayerPrefs.GetInt("ko21");
+  intgun21 = PlayerPrefs.GetInt("go21");
+  intfonaric21 = PlayerPrefs.GetInt("fo21");
+@@ -197,6 +203,7 @@ public class SaveLoad : MonoBehaviour
+  but721 = TabScript.but71;
+  but821 = TabScript.but81;
+  tragetint11 = tragetobject11 != null && tragetobject11.activeSelf ? 1 : 0;
++ intmisen11 = misen11 != null && misen11.activeSelf ? 1 : 0;
+  intkey11 = key_object != null && key_object.activeSelf ? 1 : 0;
+  intgun11 = gun_object != null && gun_object.activeSelf ? 1 : 0;
+  intfonaric11 = fonaric_object != null && fonaric_object.activeSelf ? 1 : 0;
+@@ -313,7 +320,7 @@ public void save2() {
+  mypanel2.GetComponent<Image>().color = Color.red; 
+  hp22 = fallDamageScript.hp; 
+  dialog22 = MenuScript.dialog; 
+- but122 = TabScript.but21; 
++ but122 = TabScript.but11; 
+  but222 = TabScript.but21; 
+  but322 = TabScript.but31; 
+  but422 = TabScript.but41; 
+@@ -368,9 +375,9 @@ private IEnumerator LoadRoutine2(){
+  myCanvas5.SetActive(false); 
+  myCanvas4.SetActive(false); 
+  } 
+- key_object.SetActive(tragetint21 == 1); 
+- gun_object.SetActive(tragetint21 == 0); 
+- fonaric_object.SetActive(tragetint21 == 1); 
++ key_object.SetActive(intkey21 == 1); 
++ gun_object.SetActive(intgun21 == 1); 
++ fonaric_object.SetActive(intfonaric21 == 1); 
+  TabScript.potron = potron21; 
+  misen11.SetActive(intmisen21 == 1); 
+  tragetobject111.SetActive(tragetint21 == 1); 
