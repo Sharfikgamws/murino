@@ -1,4 +1,3 @@
-
 name: Publish unpacked Unity project
 
 on:
@@ -42,44 +41,74 @@ jobs:
 
           if [ "${#versions[@]}" -ne 1 ]; then
             echo "Expected exactly one Unity project."
+            find extracted -maxdepth 4 -type d
             exit 1
           fi
 
           PROJECT_DIR="$(dirname "$(dirname "${versions[0]}")")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          test -d "$PROJECT_DIR/Assets"
+          if [ ! -d "$PROJECT_DIR/Assets" ]; then
+            echo "Assets folder not found!"
+            exit 1
+          fi
 
-          echo "Found Unity project:"
+          echo "Unity project found!"
+          echo "Project directory: $PROJECT_DIR"
+          echo "Unity version:"
           cat "${versions[0]}"
 
       - name: Check large files
         shell: bash
         run: |
+          set -euo pipefail
+
           find "$PROJECT_DIR" -type f -size +90M -print \
             > large-files.txt
 
           if [ -s large-files.txt ]; then
             echo "Files larger than 90 MB detected:"
             cat large-files.txt
-            echo "GitHub may require Git LFS for these files."
+            echo "These files may require Git LFS."
             exit 1
           fi
+
+          echo "No files larger than 90 MB."
 
       - name: Publish to separate branch
         shell: bash
         run: |
           set -euo pipefail
 
+          # Сохраняем только Unity-проект
+          mkdir -p /tmp/murino-project
+          cp -a "$PROJECT_DIR"/. /tmp/murino-project/
+
+          # Создаём чистую ветку
           git switch --orphan unity-project
           git rm -rf . || true
+          git clean -fdx
 
-          cp -a "$PROJECT_DIR"/. .
+          # Копируем проект прямо в корень
+          cp -a /tmp/murino-project/. .
 
           git config user.name "github-actions[bot]"
           git config user.email \
             "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add -A
+
+          # Проверяем структуру Unity
+          test -d Assets
+          test -d Packages
+          test -f ProjectSettings/ProjectVersion.txt
+
+          # Проверяем, что ZIP не попал в коммит
+          if git ls-files | grep -E 'Murino_fixed\.zip|^assembled/'; then
+            echo "ERROR: Archive was accidentally added!"
+            exit 1
+          fi
+
           git commit -m "Publish unpacked Murino Unity project"
+
           git push origin HEAD:unity-project
