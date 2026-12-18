@@ -1,0 +1,64 @@
+
+name: Unpack and inspect Murino Unity project
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download assembled archive
+        uses: actions/download-artifact@v4
+        with:
+          name: Murino_fixed-assembled
+          path: assembled
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 50257935257
+
+      - name: Extract and locate Unity project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir extracted
+          unzip -q assembled/Murino_fixed.zip -d extracted
+
+          mapfile -t versions < <(
+            find extracted -type f \
+              -path '*/ProjectSettings/ProjectVersion.txt'
+          )
+
+          if [ "${#versions[@]}" -ne 1 ]; then
+            echo "Expected exactly one Unity project."
+            find extracted -maxdepth 4 -type d
+            exit 1
+          fi
+
+          project_dir="$(dirname "$(dirname "${versions[0]}")")"
+
+          if [ ! -d "$project_dir/Assets" ]; then
+            echo "Assets folder not found!"
+            exit 1
+          fi
+
+          echo "UNITY PROJECT FOUND!"
+          echo "Project location: $project_dir"
+          echo "Unity version:"
+          cat "${versions[0]}"
+
+          echo "Project files:"
+          ls -la "$project_dir"
+
+      - name: Upload unpacked Unity project
+        uses: actions/upload-artifact@v4
+        with:
+          name: Murino-unpacked-Unity-project
+          path: extracted/
+          retention-days: 3
